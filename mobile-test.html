@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>移动端连接测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-item {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .loading { background: #fff3cd; color: #856404; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 移动端连接测试</h1>
+    
+    <div class="test-item">
+        <h3>设备信息</h3>
+        <p><strong>User Agent:</strong> <span id="userAgent"></span></p>
+        <p><strong>设备类型:</strong> <span id="deviceType"></span></p>
+        <p><strong>屏幕尺寸:</strong> <span id="screenSize"></span></p>
+    </div>
+
+    <div class="test-item">
+        <h3>代理服务测试</h3>
+        <button onclick="testProxy('https://api.allorigins.win/raw?url=https://ark.cn-beijing.volces.com')">测试 AllOrigins</button>
+        <button onclick="testProxy('https://thingproxy.freeboard.io/fetch/https://ark.cn-beijing.volces.com')">测试 ThingProxy</button>
+        <button onclick="testProxy('https://cors.bridged.cc/https://ark.cn-beijing.volces.com')">测试 CORS Bridge</button>
+        <button onclick="testProxy('https://cors-anywhere.herokuapp.com/https://ark.cn-beijing.volces.com')">测试 CORS Anywhere</button>
+        <div id="proxyResults"></div>
+    </div>
+
+    <div class="test-item">
+        <h3>火山引擎API测试</h3>
+        <button onclick="testVolcengine()">测试API连接</button>
+        <div id="apiResults"></div>
+    </div>
+
+    <div class="test-item">
+        <h3>测试日志</h3>
+        <div id="log" class="log"></div>
+    </div>
+
+    <script>
+        // 初始化设备信息
+        document.getElementById('userAgent').textContent = navigator.userAgent;
+        document.getElementById('deviceType').textContent = isMobile() ? '移动设备' : '桌面设备';
+        document.getElementById('screenSize').textContent = `${screen.width}x${screen.height}`;
+
+        function isMobile() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        }
+
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const time = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${time}] ${message}\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        async function testProxy(proxyUrl) {
+            log(`测试代理服务: ${proxyUrl}`);
+            const resultDiv = document.getElementById('proxyResults');
+            
+            try {
+                const startTime = Date.now();
+                const response = await fetch(proxyUrl, {
+                    method: 'HEAD',
+                    mode: 'cors'
+                });
+                const endTime = Date.now();
+                
+                const status = response.ok ? 'success' : 'error';
+                const message = response.ok ? 
+                    `✅ 连接成功 (${endTime - startTime}ms)` : 
+                    `❌ 连接失败 (${response.status})`;
+                
+                resultDiv.innerHTML += `<div class="status ${status}">${message}</div>`;
+                log(`${message} - ${proxyUrl}`);
+                
+            } catch (error) {
+                resultDiv.innerHTML += `<div class="status error">❌ 连接错误: ${error.message}</div>`;
+                log(`连接错误: ${error.message} - ${proxyUrl}`);
+            }
+        }
+
+        async function testVolcengine() {
+            log('测试火山引擎API连接...');
+            const resultDiv = document.getElementById('apiResults');
+            
+            const testEndpoints = [
+                'https://api.allorigins.win/raw?url=https://ark.cn-beijing.volces.com',
+                'https://thingproxy.freeboard.io/fetch/https://ark.cn-beijing.volces.com',
+                'https://cors.bridged.cc/https://ark.cn-beijing.volces.com'
+            ];
+
+            for (const endpoint of testEndpoints) {
+                try {
+                    log(`尝试端点: ${endpoint}`);
+                    const response = await fetch(`${endpoint}/api/v3/chat/completions`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer c2654a44-8350-4baf-a1cf-1052f6497554'
+                        },
+                        body: JSON.stringify({
+                            model: 'doubao-seed-1-6-250615',
+                            messages: [{ role: 'user', content: '测试' }],
+                            max_tokens: 10
+                        })
+                    });
+
+                    if (response.ok) {
+                        resultDiv.innerHTML = `<div class="status success">✅ API连接成功: ${endpoint}</div>`;
+                        log(`API连接成功: ${endpoint}`);
+                        return;
+                    } else {
+                        log(`API连接失败 (${response.status}): ${endpoint}`);
+                    }
+                } catch (error) {
+                    log(`API连接错误: ${error.message} - ${endpoint}`);
+                }
+            }
+            
+            resultDiv.innerHTML = `<div class="status error">❌ 所有API端点都连接失败</div>`;
+        }
+
+        // 页面加载时自动测试
+        window.addEventListener('load', () => {
+            log('页面加载完成，开始自动测试...');
+            setTimeout(() => {
+                testProxy('https://thingproxy.freeboard.io/fetch/https://ark.cn-beijing.volces.com');
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
